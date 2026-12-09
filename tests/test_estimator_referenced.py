@@ -91,6 +91,54 @@ def test_angles_are_zero_at_the_zero_pose():
     assert np.abs(ps_err).max() < 1e-6
 
 
+def wrap_deg(x):
+    return (np.asarray(x, dtype=float) + 180.0) % 360.0 - 180.0
+
+
+def test_referenced_solve_drops_whole_turns_from_the_warm_start():
+    # Regression: the warm start kept full turns, so beta reported 347 deg for
+    # a pose 13 deg from the zero pose (session 9f659b03, t = 181 s).
+    from src.angle_calculation.estimator import exp_so3
+
+    est = with_true_axes(AlignmentFreeElbowEstimator(100.0))
+    eye = np.eye(3)
+    est.set_zero_pose(eye, eye)
+    _, b_B = est.current_axes()
+    est.ref_angles = np.array([0.0, 2 * np.pi + 0.3])  # same pose, one extra turn
+
+    d_alpha, d_beta = est.solve_angles_referenced(exp_so3(0.3 * b_B))
+
+    assert d_alpha == pytest.approx(0.0, abs=1e-6)
+    assert d_beta == pytest.approx(0.3, abs=1e-6)
+
+
+def test_continuous_pronation_past_half_turn_stays_wrapped_and_correct():
+    t = np.arange(0.0, 20.0, 0.01)
+
+    def fe(tt):
+        return np.full_like(np.asarray(tt, dtype=float), 40.0)
+
+    def ps(tt):
+        return 20.0 * np.asarray(tt, dtype=float)  # 0 -> 400 deg
+
+    def rot_a(tt):
+        return elbow_rotations(tt, fe, ps, default_upper_arm)[0]
+
+    def rot_b(tt):
+        return elbow_rotations(tt, fe, ps, default_upper_arm)[1]
+
+    ra, rb = rot_a(t).as_matrix(), rot_b(t).as_matrix()
+    ga, gb = body_rates(rot_a, t), body_rates(rot_b, t)
+    est = with_true_axes(AlignmentFreeElbowEstimator(100.0))
+    est.set_zero_pose(ra[0], rb[0])
+    out = np.array([est.update_angles(ra[i], ga[i], rb[i], gb[i]) for i in range(len(t))])
+
+    assert np.all(out[:, 1] > -180.0) and np.all(out[:, 1] <= 180.0 + 1e-9)
+    ps_err = wrap_deg(out[:, 1] - ps(t))
+    assert np.abs(ps_err).max() < 1.0
+    assert np.abs(out[:, 0]).max() < 1.0  # FE unchanged
+
+
 @pytest.mark.parametrize("use_referenced", [True, False])
 def test_estimator_api_unchanged(use_referenced):
     est = AlignmentFreeElbowEstimator(100.0)

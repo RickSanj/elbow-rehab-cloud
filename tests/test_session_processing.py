@@ -53,8 +53,8 @@ def test_prepare_final_angle_columns_normalizes_and_preserves_raw_values():
     prepared = prepare_final_angle_columns(df)
 
     assert prepared["flexion_deg"].between(0.0, 150.0).all()
-    assert (prepared["pronation_deg"] >= -90.0).all()
-    assert (prepared["pronation_deg"] < 90.0).all()
+    assert (prepared["pronation_deg"] > -180.0).all()
+    assert (prepared["pronation_deg"] <= 180.0).all()
     assert prepared["flexion_deg_raw"].equals(df["flexion_deg"])
     assert prepared["pronation_deg_raw"].equals(df["pronation_deg"])
 
@@ -73,7 +73,7 @@ def test_prepare_final_angle_columns_bounds_existing_regression_session():
     prepared = prepare_final_angle_columns(df)
 
     assert prepared["flexion_deg"].between(0.0, 150.0).all()
-    assert (prepared["pronation_deg"] >= -90.0).all()
-    assert (prepared["pronation_deg"] < 90.0).all()
+    assert (prepared["pronation_deg"] > -180.0).all()
+    assert (prepared["pronation_deg"] <= 180.0).all()
     assert prepared["flexion_deg_raw"].equals(df["flexion_deg"])
     assert prepared["pronation_deg_raw"].equals(df["pronation_deg"])

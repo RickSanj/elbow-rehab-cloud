@@ -1039,6 +1039,10 @@ class AlignmentFreeElbowEstimator:
             x = x + delta
             if float(delta @ delta) < tol:
                 break
+        # exp(d a) is 2*pi-periodic in d, so whole turns carry no information.
+        # Without this wrap they stay in the warm start and accumulate
+        # (beta reached 433 deg on a real session).
+        x = np.pi - (np.pi - x) % (2 * np.pi)  # wrap to (-pi, pi]
         self.ref_angles = x
         return float(x[0]), float(x[1])
 

@@ -26,9 +26,14 @@ def normalize_fe(angle_deg: float) -> float:
 
 
 def normalize_ps(angle_deg: float) -> float:
-    """Wrap pronation/supination to the centered clinical range [-90, 90)."""
-    return (angle_deg + 90.0) % 180.0 - 90.0
-    # return angle_deg
+    """Wrap pronation/supination to one full turn, (-180, 180] degrees.
+
+    A rotation angle has a 360 degree period. Values outside the anatomical
+    range (about +-90 degrees) are kept as they are: folding them by 180
+    degrees would turn a smooth pass through 90 into a jump to -90.
+    """
+    wrapped = (angle_deg + 180.0) % 360.0 - 180.0
+    return 180.0 if wrapped == -180.0 else wrapped
 
 
 def sort_session_samples(session_data: pd.DataFrame) -> pd.DataFrame:
