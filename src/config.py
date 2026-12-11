@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     tasks_dispatch_deadline_s: int = 1800
 
     # Version tag stored with every processed result.
-    algorithm_version: str = "v2.0.0"
+    algorithm_version: str = "v2.1.0"  # 2.1: bias drift track, Madgwick
     git_sha: str = ""
 
     def require(self, *names: str) -> None:

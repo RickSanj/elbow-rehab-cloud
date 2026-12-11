@@ -24,8 +24,24 @@ ACC_REST_TOLERANCE = 0.2  # |mean acc| within 20 % of g during rest
 # A "rest" window noisier than this is motion, not rest: no bias is removed.
 REST_MAX_GYRO_STD = 0.05  # rad/s, mean per-axis std
 
-# Default AHRS filter for v2 processing (same as v1: "ekf").
-DEFAULT_FILTER = "ekf"
+# Bias drift: the gyro bias changes during a session (warm-up; one rig session
+# drifted 0.029 rad/s in 200 s). Every rest window after the zero pose becomes
+# an anchor and the bias is interpolated linearly between anchors. An anchor
+# needs real stillness, not just a slow steady turn:
+REST_ANCHOR_WINDOW_S = 2.0
+REST_ANCHOR_STEP_S = 0.5
+REST_ANCHOR_MAX_GYRO_STD = 0.005  # rad/s, mean per-axis std (rest noise ~0.001-0.002)
+REST_ANCHOR_MAX_TILT_DEG = 0.5  # acc direction change between the window halves
+# Bias change allowed since the previous anchor: tol + rate * dt. Catches slow
+# turns about the vertical, which the accelerometer cannot see.
+REST_ANCHOR_BIAS_TOL = 0.005  # rad/s
+REST_ANCHOR_MAX_BIAS_RATE = 5e-4  # rad/s per s (~3x the drift seen on the rig)
+
+# Default AHRS filter for v2 processing. Was "ekf" (as v1) until v2.1.0: on
+# rig session c977d2e5 the EKF barely used the accelerometer, so a drifting
+# gyro bias left the forearm sensor 40 deg off in tilt while it lay still;
+# Madgwick kept the tilt error under 3.5 deg on the same data.
+DEFAULT_FILTER = "madgwick"
 
 # Quality thresholds: quality_ok is false when any is exceeded.
 QUALITY_MAX_LOSS_PCT = 2.0

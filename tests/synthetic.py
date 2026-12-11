@@ -37,6 +37,7 @@ class SensorSpec:
     device_start_s: float = 1780.0
     drift_ppm: float = 0.0
     gyro_bias: tuple[float, float, float] = (0.0, 0.0, 0.0)  # filter frame, rad/s
+    gyro_bias_drift: tuple[float, float, float] = (0.0, 0.0, 0.0)  # rad/s per s since session start (warm-up)
     first_seq: int = 0
     start_delay_s: float = 0.3  # first sample after SessionStart
     drop_seq: list[tuple[int, int]] = field(default_factory=list)  # inclusive ranges
@@ -162,7 +163,8 @@ def simulate_sensor(
         mappings.append(lambda d, ts=tau_start, ds=device_start: ts + (np.asarray(d) - ds) / k)
 
         rot = rot_fn(tau)
-        gyro = body_rates(rot_fn, tau) + np.asarray(spec.gyro_bias) + rng.normal(0, gyro_noise, (n, 3))
+        bias = np.asarray(spec.gyro_bias) + np.outer(tau - session_start, spec.gyro_bias_drift)
+        gyro = body_rates(rot_fn, tau) + bias + rng.normal(0, gyro_noise, (n, 3))
         acc = rot.inv().apply(np.array([0.0, 0.0, G])) + rng.normal(0, acc_noise, (n, 3))
         acc_raw, gyro_raw = to_raw_frame(acc, gyro)
 

@@ -636,9 +636,19 @@ class AlignmentFreeElbowEstimator:
         when the estimator has converged. Before convergence we use ``step_ini`` to
         drive faster axis updates, and afterwards we switch to the slower (more
         stable) ``step_fin``.
+
+        Call it only for samples with motion (see ``gradient_step``). The filter
+        is seeded with the first cost, and convergence is declared only once the
+        window holds ``window_size`` moving samples: a filter starting at 0, or a
+        window of rest samples (zero error), would otherwise latch ``converged``
+        on the first sample and the axes would learn at ``step_fin`` from the start.
         """
-        self.cost_lp = 0.9 * self.cost_lp + 0.1 * J
-        if not self.converged and self.cost_lp < self.cost_thresh:
+        if len(self.err_window) <= 1:
+            self.cost_lp = J
+        else:
+            self.cost_lp = 0.9 * self.cost_lp + 0.1 * J
+        window_full = len(self.err_window) >= self.window_size
+        if not self.converged and window_full and self.cost_lp < self.cost_thresh:
             self.converged = True
         return self.step_fin if self.converged else self.step_ini
 
@@ -741,7 +751,12 @@ class AlignmentFreeElbowEstimator:
         alpha, beta = self.solve_alpha_beta(R_AB, omega_r_A, a_A, b_B)
         e_n = self.normalized_velocity_error(R_AB, omega_r_A, a_A, b_B, alpha, beta)
 
-        # Cost update and step size
+        # Cost update and step size. At rest the residual is zero by definition
+        # (normalized_velocity_error returns 0), which says nothing about the
+        # axes: leave the cost, the convergence flag and the axes untouched.
+        if float(omega_r_A @ omega_r_A) < self.min_omega_r ** 2:
+            J = float(np.mean(self.err_window)) if self.err_window else 0.0
+            return alpha, beta, J, self.cost_lp
         J = self.update_cost(e_n)
         step = self.update_step_size(J)
 

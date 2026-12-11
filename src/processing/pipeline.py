@@ -22,7 +22,7 @@ import pandas as pd
 from src.angle_calculation.calculations import normalize_fe, normalize_ps
 from src.angle_calculation.estimator import AlignmentFreeElbowEstimator
 from src.processing.axes import GYRO_COLUMNS, to_filter_frame
-from src.processing.bias import estimate_bias, remove_gyro_bias
+from src.processing.bias import estimate_bias, estimate_bias_track, remove_gyro_bias_track
 from src.processing.fusion import run_fusion
 from src.processing.load import split_by_role
 from src.processing.metrics import EMPTY_METRICS, SessionMetrics, compute_metrics
@@ -106,12 +106,14 @@ def run_pipeline(
         timed, fits = map_to_session_time(segmented, uptime_anchor_s)
         samples = to_filter_frame(timed)
         bias = estimate_bias(samples, zero_pose_t)
-        samples = remove_gyro_bias(samples, bias)
+        bias_track = estimate_bias_track(samples, bias)
+        samples = remove_gyro_bias_track(samples, bias_track)
         quaternions, reinit = run_fusion(samples, filter_type=filter_type)
         prepared[role] = samples
         fused[role] = (quaternions, reinit)
         role_stats = (app_stats or {}).get(role)
         sensors_quality[role] = sensor_quality(samples, report, fits, bias, reinit, role_stats)
+        sensors_quality[role]["bias_track"] = bias_track.to_dict()
 
     if stopped_uptime_s is not None:
         session_duration = stopped_uptime_s - uptime_anchor_s
